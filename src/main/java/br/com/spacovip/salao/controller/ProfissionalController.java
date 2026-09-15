@@ -108,6 +108,20 @@ public class ProfissionalController {
         return ResponseEntity.noContent().build();
     }
 
+    @PutMapping("/{id}/reativar")
+    @Operation(summary = "Reativar profissional", description = "Altera o status do profissional para ATIVO. Serviços vinculados têm seu status recalculado.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "204", description = "Profissional reativado com sucesso"),
+            @ApiResponse(responseCode = "404", description = "Profissional não encontrado"),
+            @ApiResponse(responseCode = "400", description = "UUID malformado")
+    })
+    public ResponseEntity<Void> reativar(
+            @Parameter(description = "ID do profissional a reativar", required = true, example = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
+            @PathVariable @NotNull UUID id) {
+        service.reativar(id);
+        return ResponseEntity.noContent().build();
+    }
+
     @DeleteMapping("/{id}")
     @Operation(summary = "Excluir profissional", description = "Remove permanentemente o profissional do banco de dados. Vínculos com serviços são removidos automaticamente.")
     @ApiResponses(value = {

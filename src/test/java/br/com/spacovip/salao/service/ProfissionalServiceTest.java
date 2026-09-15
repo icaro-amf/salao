@@ -4,6 +4,7 @@ import br.com.spacovip.salao.domain.profissional.Profissional;
 import br.com.spacovip.salao.domain.servico.Servico;
 import br.com.spacovip.salao.dto.profissional.ProfissionalRequestDTO;
 import br.com.spacovip.salao.dto.profissional.ProfissionalResponseDTO;
+import br.com.spacovip.salao.dto.publico.ProfissionalPublicoDTO;
 import br.com.spacovip.salao.enums.Sexo;
 import br.com.spacovip.salao.enums.Status;
 import br.com.spacovip.salao.exception.ConflitoUnicidadeException;
@@ -268,6 +269,48 @@ class ProfissionalServiceTest {
             assertNotNull(resultado);
             assertTrue(resultado.getContent().isEmpty());
             assertEquals(0, resultado.getTotalElements());
+        }
+    }
+
+    @Nested
+    @DisplayName("Listar Profissionais Públicos")
+    class ListarPublicos {
+
+        @Test
+        @DisplayName("Deve retornar apenas profissionais ativos com especialidades")
+        void deveRetornarApenasProfissionaisAtivos() {
+            Profissional profissional = new Profissional();
+            profissional.setId(UUID_FIXO);
+            profissional.setNome("Maria Silva");
+            profissional.setDescricao("Especialista em cortes.");
+            profissional.setSexo(Sexo.FEMININO);
+            profissional.setStatus(Status.ATIVO);
+
+            Servico servico = new Servico();
+            servico.setNome("Corte Feminino");
+            servico.setStatus(Status.ATIVO);
+            profissional.setServicos(List.of(servico));
+
+            when(repository.findByStatusOrderByNomeAsc(Status.ATIVO)).thenReturn(List.of(profissional));
+
+            List<ProfissionalPublicoDTO> resultado = service.listarPublicos();
+
+            assertNotNull(resultado);
+            assertEquals(1, resultado.size());
+            assertEquals("Maria Silva", resultado.get(0).nome());
+            assertEquals(List.of("Corte Feminino"), resultado.get(0).servicos());
+            verify(repository, times(1)).findByStatusOrderByNomeAsc(Status.ATIVO);
+        }
+
+        @Test
+        @DisplayName("Deve retornar lista vazia quando não há profissionais ativos")
+        void deveRetornarListaVaziaSemProfissionaisAtivos() {
+            when(repository.findByStatusOrderByNomeAsc(Status.ATIVO)).thenReturn(List.of());
+
+            List<ProfissionalPublicoDTO> resultado = service.listarPublicos();
+
+            assertNotNull(resultado);
+            assertTrue(resultado.isEmpty());
         }
     }
 

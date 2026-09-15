@@ -1,6 +1,7 @@
 package br.com.spacovip.salao.service;
 
 import br.com.spacovip.salao.domain.servico.Servico;
+import br.com.spacovip.salao.dto.publico.ServicoPublicoDTO;
 import br.com.spacovip.salao.dto.servico.ServicoRequestDTO;
 import br.com.spacovip.salao.dto.servico.ServicoResponseDTO;
 import br.com.spacovip.salao.enums.Status;
@@ -186,6 +187,44 @@ class ServicoServiceTest {
             assertNotNull(resultado);
             assertTrue(resultado.getContent().isEmpty());
             assertEquals(0, resultado.getTotalElements());
+        }
+    }
+
+    @Nested
+    @DisplayName("Listar Serviços Públicos")
+    class ListarPublicos {
+
+        @Test
+        @DisplayName("Deve retornar apenas serviços ativos")
+        void deveRetornarApenasServicosAtivos() {
+            Servico ativo = new Servico();
+            ativo.setId(UUID_FIXO);
+            ativo.setNome("Corte de Cabelo");
+            ativo.setDescricao("Corte e finalização.");
+            ativo.setDuracaoMinutos(30L);
+            ativo.setPreco(new BigDecimal("50.00"));
+            ativo.setStatus(Status.ATIVO);
+
+            when(repository.findByStatusOrderByNomeAsc(Status.ATIVO)).thenReturn(List.of(ativo));
+
+            List<ServicoPublicoDTO> resultado = service.listarPublicos();
+
+            assertNotNull(resultado);
+            assertEquals(1, resultado.size());
+            assertEquals("Corte de Cabelo", resultado.get(0).nome());
+            assertEquals(new BigDecimal("50.00"), resultado.get(0).preco());
+            verify(repository, times(1)).findByStatusOrderByNomeAsc(Status.ATIVO);
+        }
+
+        @Test
+        @DisplayName("Deve retornar lista vazia quando não há serviços ativos")
+        void deveRetornarListaVaziaSemServicosAtivos() {
+            when(repository.findByStatusOrderByNomeAsc(Status.ATIVO)).thenReturn(List.of());
+
+            List<ServicoPublicoDTO> resultado = service.listarPublicos();
+
+            assertNotNull(resultado);
+            assertTrue(resultado.isEmpty());
         }
     }
 

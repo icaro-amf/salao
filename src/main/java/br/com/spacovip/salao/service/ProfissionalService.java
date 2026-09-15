@@ -4,6 +4,7 @@ import br.com.spacovip.salao.domain.profissional.Profissional;
 import br.com.spacovip.salao.domain.servico.Servico;
 import br.com.spacovip.salao.dto.profissional.ProfissionalRequestDTO;
 import br.com.spacovip.salao.dto.profissional.ProfissionalResponseDTO;
+import br.com.spacovip.salao.dto.publico.ProfissionalPublicoDTO;
 import br.com.spacovip.salao.enums.Status;
 import br.com.spacovip.salao.exception.ConflitoUnicidadeException;
 import br.com.spacovip.salao.exception.ResourceNotFoundException;
@@ -69,6 +70,14 @@ public class ProfissionalService {
         return paginaDeProfissionais.map(mapper::toResponse);
     }
 
+    @Transactional(readOnly = true)
+    public List<ProfissionalPublicoDTO> listarPublicos() {
+        log.info("Buscando profissionais ativos para o site público.");
+        return repository.findByStatusOrderByNomeAsc(Status.ATIVO).stream()
+                .map(ProfissionalPublicoDTO::new)
+                .toList();
+    }
+
     @Transactional
     public void desativar(UUID id) {
         log.info("Desativando profissional com ID: {}", id);
@@ -87,6 +96,26 @@ public class ProfissionalService {
         }
 
         log.info("Profissional desativado com sucesso. ID: {}", profissional.getId());
+    }
+
+    @Transactional
+    public void reativar(UUID id) {
+        log.info("Reativando profissional com ID: {}", id);
+        Profissional profissional = repository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Profissional não encontrado com o ID: " + id));
+
+        List<UUID> servicoIds = profissional.getServicos().stream()
+                .map(Servico::getId)
+                .toList();
+
+        profissional.setStatus(Status.ATIVO);
+        repository.save(profissional);
+
+        if (!servicoIds.isEmpty()) {
+            servicoService.recalcularStatus(servicoIds);
+        }
+
+        log.info("Profissional reativado com sucesso. ID: {}", profissional.getId());
     }
 
     @Transactional

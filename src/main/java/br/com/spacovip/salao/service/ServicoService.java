@@ -1,6 +1,7 @@
 package br.com.spacovip.salao.service;
 
 import br.com.spacovip.salao.domain.servico.Servico;
+import br.com.spacovip.salao.dto.publico.ServicoPublicoDTO;
 import br.com.spacovip.salao.dto.servico.ServicoRequestDTO;
 import br.com.spacovip.salao.dto.servico.ServicoResponseDTO;
 import br.com.spacovip.salao.enums.Status;
@@ -55,6 +56,14 @@ public class ServicoService {
         log.info("Buscando serviços com paginação.");
         Page<Servico> paginaDeServicos = repository.findAll(paginacao);
         return paginaDeServicos.map(mapper::toResponse);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ServicoPublicoDTO> listarPublicos() {
+        log.info("Buscando serviços ativos para o site público.");
+        return repository.findByStatusOrderByNomeAsc(Status.ATIVO).stream()
+                .map(ServicoPublicoDTO::new)
+                .toList();
     }
 
     @Transactional

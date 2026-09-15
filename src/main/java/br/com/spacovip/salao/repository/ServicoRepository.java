@@ -13,6 +13,8 @@ public interface ServicoRepository extends JpaRepository<Servico, UUID> {
 
     boolean existsByNome(String nome);
 
+    List<Servico> findByStatusOrderByNomeAsc(Status status);
+
     @Query("SELECT DISTINCT s.id FROM Servico s " +
            "JOIN s.profissionais p " +
            "WHERE s.id IN :servicoIds AND p.status = :status")
