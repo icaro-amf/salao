@@ -68,12 +68,10 @@ A API estará disponível por padrão na porta 8080.
 
 [✅] Aprofundar o estudo no ciclo de vida do JPA (@PrePersist e @PreUpdate).
 
-[ ] Implementar a lógica da rotina de inativação automática na camada de Service usando @Scheduled.
+[✅] Implementar a lógica da rotina de inativação automática na camada de Service usando @Scheduled.
 
-[ ] Criar e mapear a entidade principal de Agendamento.
+[✅] Criar e mapear a entidade principal de Agendamento.
 
 [✅] (Parcial) Implementar os Controllers para liberar os testes pelo Postman.
-
-[ ] Integração futura com o Frontend (React).
 
 Desenvolvido com curiosidade e foco por Ícaro.
