@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/publico")
+@RequestMapping({"/api/publico", "/spacovip/publico"})
 @RequiredArgsConstructor
 @Tag(name = "Público", description = "Endpoints públicos do site institucional (somente leitura, apenas registros ativos)")
 public class PublicoController {

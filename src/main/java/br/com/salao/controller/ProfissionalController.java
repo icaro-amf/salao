@@ -24,7 +24,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.UUID;
 
 @RestController
-@RequestMapping("/api/profissionais")
+@RequestMapping({"/api/profissionais", "/spacovip/profissionais"})
 @RequiredArgsConstructor
 @Validated
 @Tag(name = "Profissionais", description = "Endpoints para gerenciamento de profissionais do salão e seus serviços")

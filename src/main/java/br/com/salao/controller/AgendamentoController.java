@@ -30,7 +30,7 @@ import java.util.List;
 import java.util.UUID;
 
 @RestController
-@RequestMapping("/api/agendamentos")
+@RequestMapping({"/api/agendamentos", "/spacovip/agendamentos"})
 @RequiredArgsConstructor
 @Validated
 @Tag(name = "Agendamentos", description = "Endpoints para gerenciamento de agendamentos do salão")
