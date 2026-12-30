@@ -2,10 +2,12 @@ package br.com.salao.exception;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
@@ -19,6 +21,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.stream.Collectors;
 
+@Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
@@ -44,9 +47,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ErroPadraoDTO> tratarJsonInvalido(HttpMessageNotReadableException ex, HttpServletRequest request) {
         String mensagem = "JSON inválido ou formato de data incorreto. Use dd/MM/yyyy para datas.";
-        if (ex.getCause() != null && ex.getCause().getMessage() != null) {
-            mensagem = "Erro de formatação: " + ex.getCause().getMessage();
-        }
+        log.debug("JSON inválido em {}: {}", request.getRequestURI(), ex.getMessage());
         ErroPadraoDTO erro = new ErroPadraoDTO(
                 LocalDateTime.now(),
                 HttpStatus.BAD_REQUEST.value(),
@@ -105,6 +106,7 @@ public class GlobalExceptionHandler {
                 mensagem,
                 request.getRequestURI()
         );
+        log.debug("{}", mensagem);
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(erro);
     }
 
@@ -116,6 +118,7 @@ public class GlobalExceptionHandler {
                 ex.getMessage(),
                 request.getRequestURI()
         );
+        log.warn("{} ({})", ex.getMessage(), request.getRequestURI());
         return ResponseEntity.status(HttpStatus.CONFLICT).body(erro);
     }
 
@@ -136,6 +139,7 @@ public class GlobalExceptionHandler {
                 mensagem,
                 request.getRequestURI()
         );
+        log.warn("{} ({})", mensagem, request.getRequestURI());
         return ResponseEntity.status(HttpStatus.CONFLICT).body(erro);
     }
 
@@ -147,6 +151,7 @@ public class GlobalExceptionHandler {
                 ex.getMessage(),
                 request.getRequestURI()
         );
+        log.warn("{} ({})", ex.getMessage(), request.getRequestURI());
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(erro);
     }
 
@@ -158,7 +163,20 @@ public class GlobalExceptionHandler {
                 ex.getMessage(),
                 request.getRequestURI()
         );
+        log.warn("{} ({})", ex.getMessage(), request.getRequestURI());
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(erro);
+    }
+
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<ErroPadraoDTO> tratarAutenticacao(AuthenticationException ex, HttpServletRequest request) {
+        ErroPadraoDTO erro = new ErroPadraoDTO(
+                LocalDateTime.now(),
+                HttpStatus.UNAUTHORIZED.value(),
+                "E-mail ou senha inválidos",
+                request.getRequestURI()
+        );
+        log.warn("Falha de autenticação em {}", request.getRequestURI());
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(erro);
     }
 
     @ExceptionHandler(Exception.class)
@@ -169,6 +187,7 @@ public class GlobalExceptionHandler {
                 "Erro interno do servidor",
                 request.getRequestURI()
         );
+        log.error("Erro inesperado em {}", request.getRequestURI(), ex);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(erro);
     }
 }
