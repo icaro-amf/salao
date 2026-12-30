@@ -1,10 +1,52 @@
 {
   "info": {
-    "name": "Salão API",
+    "name": "Salao API",
     "_postman_id": "salao-api-collection",
-    "description": "Collection completa para testar todos os endpoints da API Salão - Sistema de Gestão de Salão",
+    "description": "Collection para testar a API Salão (clientes, profissionais, serviços, agendamentos e endpoints públicos).\n\nComo usar:\n1. Ajuste baseUrl/adminEmail/adminPassword nas variáveis da collection.\n2. A collection usa Basic Auth por padrão (Spring Security). A pasta \"Público (sem auth)\" usa No Auth.\n3. Rode a pasta \"Fluxo feliz (setup)\" em ordem para criar dados e salvar IDs nas variáveis.\n4. As datas de agendamento são calculadas automaticamente por script (próximo dia útil às 14:00/15:00) para evitar falha por data no passado/antecedência.\n5. Há pastas de validações/erros (400/401/404/405/409/415) e regras de negócio.\n\nObservação: os endpoints administrativos exigem autenticação; sem credenciais válidas o retorno esperado é 401.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
+  "auth": {
+    "type": "basic",
+    "basic": [
+      {
+        "key": "username",
+        "value": "{{adminEmail}}",
+        "type": "string"
+      },
+      {
+        "key": "password",
+        "value": "{{adminPassword}}",
+        "type": "string"
+      }
+    ]
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Calcula datas futuras para agendamentos (evita falha por passado/antecedência mínima).",
+          "function pad(n){ return String(n).padStart(2,'0'); }",
+          "function isoLocal(d){ return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes())+':00'; }",
+          "function nextWeekdayAt(hour, minute, daysAhead){",
+          "  var d = new Date(); d.setDate(d.getDate() + (daysAhead||1)); d.setHours(hour, minute||0, 0, 0);",
+          "  while(d.getDay() === 0 || d.getDay() === 6){ d.setDate(d.getDate()+1); }",
+          "  return d;",
+          "}",
+          "var d1 = isoLocal(nextWeekdayAt(14,0,2));",
+          "var d2 = isoLocal(nextWeekdayAt(15,0,2));",
+          "if(!pm.collectionVariables.get('dataAgendamento')) pm.collectionVariables.set('dataAgendamento', d1);",
+          "if(!pm.collectionVariables.get('dataAgendamento2')) pm.collectionVariables.set('dataAgendamento2', d2);",
+          "// mantém conflito igual ao agendamento 1",
+          "pm.collectionVariables.set('dataAgendamentoConflito', pm.collectionVariables.get('dataAgendamento') || d1);",
+          "pm.collectionVariables.set('dataAgendamentoPassado', '2020-01-01T10:00:00');",
+          "var baseDate = (pm.collectionVariables.get('dataAgendamento') || d1).substring(0,10);",
+          "pm.collectionVariables.set('dataBuscaHorarios', baseDate);"
+        ]
+      }
+    }
+  ],
   "variable": [
     {
       "key": "baseUrl",
@@ -12,7 +54,22 @@
       "type": "string"
     },
     {
+      "key": "adminEmail",
+      "value": "admin@salao.com",
+      "type": "string"
+    },
+    {
+      "key": "adminPassword",
+      "value": "admin123",
+      "type": "string"
+    },
+    {
       "key": "clienteId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "clienteId2",
       "value": "",
       "type": "string"
     },
@@ -22,7 +79,17 @@
       "type": "string"
     },
     {
+      "key": "profissionalId2",
+      "value": "",
+      "type": "string"
+    },
+    {
       "key": "servicoId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "servicoId2",
       "value": "",
       "type": "string"
     },
@@ -30,29 +97,127 @@
       "key": "agendamentoId",
       "value": "",
       "type": "string"
+    },
+    {
+      "key": "agendamentoId2",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "idInexistente",
+      "value": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "type": "string"
+    },
+    {
+      "key": "dataAgendamento",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "dataAgendamento2",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "dataAgendamentoConflito",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "dataAgendamentoPassado",
+      "value": "2020-01-01T10:00:00",
+      "type": "string"
+    },
+    {
+      "key": "dataBuscaHorarios",
+      "value": "",
+      "type": "string"
     }
   ],
   "item": [
     {
-      "name": "Serviços",
+      "name": "Público (sem auth)",
+      "description": "Endpoints públicos de leitura. Não exigem autenticação.",
       "item": [
         {
-          "name": "Criar Serviço",
+          "name": "Listar serviços públicos",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/publico/servicos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "publico",
+                "servicos"
+              ]
+            },
+            "description": "Lista serviços ATIVOS para o site (somente leitura).",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [],
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "var response = pm.response.json();",
-                  "if (response.id) {",
-                  "    pm.collectionVariables.set('servicoId', response.id);",
-                  "    console.log('servicoId salvo: ' + response.id);",
-                  "}"
+                  "pm.test(\"200 OK\", function(){ pm.response.to.have.status(200); });"
                 ]
               }
             }
-          ],
+          ]
+        },
+        {
+          "name": "Listar profissionais públicos",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/publico/profissionais",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "publico",
+                "profissionais"
+              ]
+            },
+            "description": "Lista profissionais ATIVOS para o site (somente leitura).",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", function(){ pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "auth": {
+        "type": "noauth"
+      }
+    },
+    {
+      "name": "Fluxo feliz (setup)",
+      "description": "Execute em ordem para popular o ambiente e salvar IDs. Depende de adminEmail/adminPassword válidos.",
+      "item": [
+        {
+          "name": "1. Criar serviço",
           "request": {
             "method": "POST",
             "header": [
@@ -61,105 +226,39 @@
                 "value": "application/json"
               }
             ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"nome\": \"Corte de Cabelo Masculino\",\n  \"descricao\": \"Corte tesoura ou máquina com acabamento\",\n  \"duracaoMinutos\": 30,\n  \"preco\": 45.00\n}"
-            },
             "url": {
               "raw": "{{baseUrl}}/api/servicos",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "servicos"]
-            },
-            "description": "Cadastra um novo serviço no sistema"
-          }
-        },
-        {
-          "name": "Listar Serviços",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/servicos?page=0&size=10",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "servicos"],
-              "query": [
-                { "key": "page", "value": "0" },
-                { "key": "size", "value": "10" }
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "servicos"
               ]
             },
-            "description": "Lista todos os serviços com paginação"
-          }
-        },
-        {
-          "name": "Buscar Serviço por ID",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/servicos/{{servicoId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "servicos", "{{servicoId}}"]
-            },
-            "description": "Busca um serviço específico pelo ID"
-          }
-        },
-        {
-          "name": "Atualizar Serviço",
-          "request": {
-            "method": "PUT",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
+            "description": "Cria serviço (status inicial INATIVO até vínculo com profissional ativo).",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"nome\": \"Corte de Cabelo Masculino Premium\",\n  \"descricao\": \"Corte tesoura com lavagem e hidratação\",\n  \"duracaoMinutos\": 45,\n  \"preco\": 60.00\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/servicos/{{servicoId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "servicos", "{{servicoId}}"]
-            },
-            "description": "Atualiza os dados de um serviço existente"
-          }
-        },
-        {
-          "name": "Deletar Serviço",
-          "request": {
-            "method": "DELETE",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/servicos/{{servicoId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "servicos", "{{servicoId}}"]
-            },
-            "description": "Remove permanentemente um serviço"
-          }
-        }
-      ]
-    },
-    {
-      "name": "Profissionais",
-      "item": [
-        {
-          "name": "Criar Profissional",
+              "raw": "{\n  \"nome\": \"Corte de Cabelo Masculino\",\n  \"descricao\": \"Corte tesoura ou máquina com acabamento\",\n  \"duracaoMinutos\": 30,\n  \"preco\": 45\n}"
+            }
+          },
+          "response": [],
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "var response = pm.response.json();",
-                  "if (response.id) {",
-                  "    pm.collectionVariables.set('profissionalId', response.id);",
-                  "    console.log('profissionalId salvo: ' + response.id);",
-                  "}"
+                  "pm.test(\"201 Created\", function(){ pm.response.to.have.status(201); });",
+                  "var json = pm.response.json(); if(json.id) pm.collectionVariables.set('servicoId', json.id);",
+                  "pm.test('Status inicial INATIVO', function(){ pm.expect(json.status).to.eql('INATIVO'); });"
                 ]
               }
             }
-          ],
+          ]
+        },
+        {
+          "name": "2. Criar serviço 2 (Barba)",
           "request": {
             "method": "POST",
             "header": [
@@ -168,118 +267,79 @@
                 "value": "application/json"
               }
             ],
+            "url": {
+              "raw": "{{baseUrl}}/api/servicos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "servicos"
+              ]
+            },
+            "description": "Segundo serviço para testes de vínculo/filtro.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"nome\": \"Carlos Silva\",\n  \"descricao\": \"Barbeiro especializado em cortes modernos\",\n  \"email\": \"carlos.silva@example.com\",\n  \"telefone\": \"11998765432\",\n  \"dataNascimento\": \"15/03/1990\",\n  \"sexo\": \"MASCULINO\",\n  \"servicosIds\": []\n}"
-            },
+              "raw": "{\n  \"nome\": \"Barba Completa\",\n  \"descricao\": \"Barba com toalha quente e acabamento\",\n  \"duracaoMinutos\": 30,\n  \"preco\": 35\n}"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', function(){ pm.response.to.have.status(201); });",
+                  "var json=pm.response.json(); if(json.id) pm.collectionVariables.set('servicoId2', json.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3. Criar profissional (vincula serviço 1)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "url": {
               "raw": "{{baseUrl}}/api/profissionais",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "profissionais"]
-            },
-            "description": "Cadastra um novo profissional. O campo servicosIds é opcional e deve conter UUIDs de serviços já cadastrados."
-          }
-        },
-        {
-          "name": "Listar Profissionais",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/profissionais?page=0&size=10",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "profissionais"],
-              "query": [
-                { "key": "page", "value": "0" },
-                { "key": "size", "value": "10" }
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "profissionais"
               ]
             },
-            "description": "Lista todos os profissionais com paginação"
-          }
-        },
-        {
-          "name": "Buscar Profissional por ID",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/profissionais/{{profissionalId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "profissionais", "{{profissionalId}}"]
-            },
-            "description": "Busca um profissional específico pelo ID, incluindo serviços vinculados"
-          }
-        },
-        {
-          "name": "Atualizar Profissional",
-          "request": {
-            "method": "PUT",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
+            "description": "Cria profissional já vinculado ao serviço 1 (isso deve ativar o serviço).",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"nome\": \"Carlos Silva\",\n  \"descricao\": \"Barbeiro especializado em cortes modernos e barba\",\n  \"email\": \"carlos.silva@example.com\",\n  \"telefone\": \"11998765432\",\n  \"dataNascimento\": \"15/03/1990\",\n  \"sexo\": \"MASCULINO\",\n  \"servicosIds\": []\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/profissionais/{{profissionalId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "profissionais", "{{profissionalId}}"]
-            },
-            "description": "Atualiza os dados de um profissional. Substitui a lista de serviços vinculados."
-          }
-        },
-        {
-          "name": "Desativar Profissional",
-          "request": {
-            "method": "PUT",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/profissionais/{{profissionalId}}/desativar",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "profissionais", "{{profissionalId}}", "desativar"]
-            },
-            "description": "Desativa um profissional (soft delete) - retorna 204 No Content"
-          }
-        },
-        {
-          "name": "Deletar Profissional",
-          "request": {
-            "method": "DELETE",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/profissionais/{{profissionalId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "profissionais", "{{profissionalId}}"]
-            },
-            "description": "Remove permanentemente um profissional"
-          }
-        }
-      ]
-    },
-    {
-      "name": "Clientes",
-      "item": [
-        {
-          "name": "Criar Cliente",
+              "raw": "{\n  \"nome\": \"Carlos Silva\",\n  \"descricao\": \"Barbeiro especializado em cortes modernos\",\n  \"email\": \"carlos.silva@example.com\",\n  \"telefone\": \"11998765432\",\n  \"dataNascimento\": \"15/03/1990\",\n  \"sexo\": \"MASCULINO\",\n  \"servicosIds\": [\n    \"{{servicoId}}\"\n  ]\n}"
+            }
+          },
+          "response": [],
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "var response = pm.response.json();",
-                  "if (response.id) {",
-                  "    pm.collectionVariables.set('clienteId', response.id);",
-                  "    console.log('clienteId salvo: ' + response.id);",
-                  "}"
+                  "pm.test(\"201 Created\", function(){ pm.response.to.have.status(201); });",
+                  "var json = pm.response.json(); if(json.id) pm.collectionVariables.set('profissionalId', json.id);",
+                  "pm.test('Vinculou serviço', function(){ pm.expect(json.servicosIds).to.include(pm.collectionVariables.get('servicoId')); });"
                 ]
               }
             }
-          ],
+          ]
+        },
+        {
+          "name": "4. Criar cliente",
           "request": {
             "method": "POST",
             "header": [
@@ -288,118 +348,38 @@
                 "value": "application/json"
               }
             ],
+            "url": {
+              "raw": "{{baseUrl}}/api/clientes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "clientes"
+              ]
+            },
+            "description": "Cria cliente para agendamentos.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"nome\": \"Maria Oliveira\",\n  \"email\": \"maria.oliveira@email.com\",\n  \"telefone\": \"11987654321\",\n  \"dataNascimento\": \"20/07/1995\",\n  \"sexo\": \"FEMININO\"\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/clientes",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "clientes"]
-            },
-            "description": "Cadastra um novo cliente. Telefone deve ter exatamente 11 dígitos (DDD + número). Data no formato dd/MM/yyyy."
-          }
-        },
-        {
-          "name": "Listar Clientes",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/clientes?page=0&size=10",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "clientes"],
-              "query": [
-                { "key": "page", "value": "0" },
-                { "key": "size", "value": "10" }
-              ]
-            },
-            "description": "Lista todos os clientes com paginação"
-          }
-        },
-        {
-          "name": "Buscar Cliente por ID",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/clientes/{{clienteId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "clientes", "{{clienteId}}"]
-            },
-            "description": "Busca um cliente específico pelo ID"
-          }
-        },
-        {
-          "name": "Atualizar Cliente",
-          "request": {
-            "method": "PUT",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"nome\": \"Maria Oliveira Santos\",\n  \"email\": \"maria.oliveira@email.com\",\n  \"telefone\": \"11987654321\",\n  \"dataNascimento\": \"20/07/1995\",\n  \"sexo\": \"FEMININO\"\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/clientes/{{clienteId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "clientes", "{{clienteId}}"]
-            },
-            "description": "Atualiza os dados de um cliente existente"
-          }
-        },
-        {
-          "name": "Desativar Cliente",
-          "request": {
-            "method": "PUT",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/clientes/{{clienteId}}/desativar",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "clientes", "{{clienteId}}", "desativar"]
-            },
-            "description": "Desativa um cliente (soft delete) - retorna 204 No Content"
-          }
-        },
-        {
-          "name": "Deletar Cliente",
-          "request": {
-            "method": "DELETE",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/clientes/{{clienteId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "clientes", "{{clienteId}}"]
-            },
-            "description": "Remove permanentemente um cliente"
-          }
-        }
-      ]
-    },
-    {
-      "name": "Agendamentos",
-      "item": [
-        {
-          "name": "Criar Agendamento",
+            }
+          },
+          "response": [],
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "var response = pm.response.json();",
-                  "if (response.id) {",
-                  "    pm.collectionVariables.set('agendamentoId', response.id);",
-                  "    console.log('agendamentoId salvo: ' + response.id);",
-                  "}"
+                  "pm.test('201 Created', function(){ pm.response.to.have.status(201); });",
+                  "var json=pm.response.json(); if(json.id) pm.collectionVariables.set('clienteId', json.id);"
                 ]
               }
             }
-          ],
+          ]
+        },
+        {
+          "name": "5. Criar cliente 2",
           "request": {
             "method": "POST",
             "header": [
@@ -408,50 +388,124 @@
                 "value": "application/json"
               }
             ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"clienteId\": \"{{clienteId}}\",\n  \"profissionalId\": \"{{profissionalId}}\",\n  \"servicoId\": \"{{servicoId}}\",\n  \"dataHoraInicio\": \"2026-12-20T14:00:00\",\n  \"observacoes\": \"Cliente prefereHorário de tarde\"\n}"
-            },
             "url": {
-              "raw": "{{baseUrl}}/api/agendamentos",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "agendamentos"]
-            },
-            "description": "Cria um novo agendamento. Necessário ter clienteId, profissionalId e servicoId já cadastrados. dataHoraInicio deve ser futura."
-          }
-        },
-        {
-          "name": "Listar Agendamentos",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/agendamentos?page=0&size=10",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "agendamentos"],
-              "query": [
-                { "key": "page", "value": "0" },
-                { "key": "size", "value": "10" }
+              "raw": "{{baseUrl}}/api/clientes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "clientes"
               ]
             },
-            "description": "Lista agendamentos com paginação. Filtros opcionais: clienteId, profissionalId, status, dataInicio, dataFim"
-          }
+            "description": "Segundo cliente (filtros/conflitos).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"João Souza\",\n  \"email\": \"joao.souza@email.com\",\n  \"telefone\": \"11911112222\",\n  \"dataNascimento\": \"10/01/1992\",\n  \"sexo\": \"MASCULINO\"\n}"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', function(){ pm.response.to.have.status(201); });",
+                  "var json=pm.response.json(); if(json.id) pm.collectionVariables.set('clienteId2', json.id);"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "Buscar Agendamento por ID",
+          "name": "6. Buscar horários livres",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/agendamentos/{{agendamentoId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "agendamentos", "{{agendamentoId}}"]
+              "raw": "{{baseUrl}}/api/agendamentos/horarios-livres?profissionalId=%7B%7BprofissionalId%7D%7D&data=%7B%7BdataBuscaHorarios%7D%7D&servicoId=%7B%7BservicoId%7D%7D",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "agendamentos",
+                "horarios-livres"
+              ],
+              "query": [
+                {
+                  "key": "profissionalId",
+                  "value": "{{profissionalId}}"
+                },
+                {
+                  "key": "data",
+                  "value": "{{dataBuscaHorarios}}"
+                },
+                {
+                  "key": "servicoId",
+                  "value": "{{servicoId}}"
+                }
+              ]
             },
-            "description": "Busca um agendamento específico pelo ID"
-          }
+            "description": "Consulta horários livres do profissional/serviço na data calculada."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', function(){ pm.response.to.have.status(200); });",
+                  "pm.test('Retorna array', function(){ pm.expect(pm.response.json()).to.be.an('array'); });"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "Atualizar Status do Agendamento",
+          "name": "7. Criar agendamento",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/agendamentos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "agendamentos"
+              ]
+            },
+            "description": "Cria agendamento (usa data futura calculada pelo pre-request da collection).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clienteId\": \"{{clienteId}}\",\n  \"profissionalId\": \"{{profissionalId}}\",\n  \"servicoId\": \"{{servicoId}}\",\n  \"dataHoraInicio\": \"{{dataAgendamento}}\",\n  \"observacoes\": \"Cliente prefere horário da tarde\"\n}"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', function(){ pm.response.to.have.status(201); });",
+                  "var json=pm.response.json(); if(json.id) pm.collectionVariables.set('agendamentoId', json.id); pm.test('Status AGENDADO', function(){ pm.expect(json.status).to.eql('AGENDADO'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8. Confirmar agendamento (AGENDADO -> CONFIRMADO)",
           "request": {
             "method": "PATCH",
             "header": [
@@ -460,48 +514,2274 @@
                 "value": "application/json"
               }
             ],
+            "url": {
+              "raw": "{{baseUrl}}/api/agendamentos/{{agendamentoId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "agendamentos",
+                "{{agendamentoId}}",
+                "status"
+              ]
+            },
+            "description": "Transição válida.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"status\": \"CONFIRMADO\"\n}"
-            },
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', function(){ pm.response.to.have.status(200); });",
+                  "pm.test('CONFIRMADO', function(){ pm.expect(pm.response.json().status).to.eql('CONFIRMADO'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "9. Iniciar atendimento (CONFIRMADO -> EM_ANDAMENTO)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "url": {
               "raw": "{{baseUrl}}/api/agendamentos/{{agendamentoId}}/status",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "agendamentos", "{{agendamentoId}}", "status"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "agendamentos",
+                "{{agendamentoId}}",
+                "status"
+              ]
             },
-            "description": "Atualiza o status de um agendamento. Valores válidos: AGENDADO, CONFIRMADO, EM_ANDAMENTO, CONCLUIDO, CANCELADO, NAO_COMPARECEU"
-          }
+            "description": "Transição válida.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"EM_ANDAMENTO\"\n}"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', function(){ pm.response.to.have.status(200); });",
+                  "pm.test('EM_ANDAMENTO', function(){ pm.expect(pm.response.json().status).to.eql('EM_ANDAMENTO'); });"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "Cancelar Agendamento",
+          "name": "10. Concluir agendamento (EM_ANDAMENTO -> CONCLUIDO)",
           "request": {
-            "method": "DELETE",
-            "header": [],
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "url": {
-              "raw": "{{baseUrl}}/api/agendamentos/{{agendamentoId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "agendamentos", "{{agendamentoId}}"]
+              "raw": "{{baseUrl}}/api/agendamentos/{{agendamentoId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "agendamentos",
+                "{{agendamentoId}}",
+                "status"
+              ]
             },
-            "description": "Cancela um agendamento (define status como CANCELADO) - retorna 204 No Content"
-          }
-        },
+            "description": "Transição válida para estado final.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"CONCLUIDO\"\n}"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', function(){ pm.response.to.have.status(200); });",
+                  "pm.test('CONCLUIDO', function(){ pm.expect(pm.response.json().status).to.eql('CONCLUIDO'); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Serviços",
+      "description": "CRUD de serviços + casos de erro.",
+      "item": [
         {
-          "name": "Buscar Horários Livres",
+          "name": "Listar serviços (paginado)",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/agendamentos/horarios-livres?profissionalId={{profissionalId}}&data=2026-12-20&servicoId={{servicoId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "agendamentos", "horarios-livres"],
+              "raw": "{{baseUrl}}/api/servicos?page=0&size=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "servicos"
+              ],
               "query": [
-                { "key": "profissionalId", "value": "{{profissionalId}}" },
-                { "key": "data", "value": "2026-12-20" },
-                { "key": "servicoId", "value": "{{servicoId}}" }
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
               ]
             },
-            "description": "Busca horários disponíveis para um profissional em uma data específica. Retorna lista de intervalos {inicio, fim}."
-          }
+            "description": "Lista serviços com paginação."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", function(){ pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Buscar serviço por ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/servicos/{{servicoId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "servicos",
+                "{{servicoId}}"
+              ]
+            },
+            "description": "Busca serviço por ID."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", function(){ pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Atualizar serviço",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/servicos/{{servicoId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "servicos",
+                "{{servicoId}}"
+              ]
+            },
+            "description": "Atualiza dados do serviço.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Corte de Cabelo Masculino Premium\",\n  \"descricao\": \"Corte tesoura com lavagem e hidratação\",\n  \"duracaoMinutos\": 45,\n  \"preco\": 60\n}"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', function(){ pm.response.to.have.status(200); });",
+                  "pm.test('Nome atualizado', function(){ pm.expect(pm.response.json().nome).to.eql('Corte de Cabelo Masculino Premium'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Serviços - validações/erros",
+          "description": "",
+          "item": [
+            {
+              "name": "Criar serviço inválido (400 validação)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/servicos",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "servicos"
+                  ]
+                },
+                "description": "Falha de validação (campos obrigatórios/valores inválidos).",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"nome\": \"\",\n  \"descricao\": \"x\",\n  \"duracaoMinutos\": -5,\n  \"preco\": -10\n}"
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"400 Bad Request\", function(){ pm.response.to.have.status(400); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Criar serviço duplicado (409)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/servicos",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "servicos"
+                  ]
+                },
+                "description": "Nome duplicado deve retornar conflito.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"nome\": \"Corte de Cabelo Masculino Premium\",\n  \"descricao\": \"Duplicado\",\n  \"duracaoMinutos\": 30,\n  \"preco\": 50\n}"
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"409 Conflict\", function(){ pm.response.to.have.status(409); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Buscar serviço inexistente (404)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/servicos/{{idInexistente}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "servicos",
+                    "{{idInexistente}}"
+                  ]
+                },
+                "description": "ID inexistente."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"404 Not Found\", function(){ pm.response.to.have.status(404); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Buscar serviço com UUID inválido (400)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/servicos/abc",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "servicos",
+                    "abc"
+                  ]
+                },
+                "description": "UUID malformado."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"400 Bad Request\", function(){ pm.response.to.have.status(400); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Atualizar serviço inexistente (404)",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/servicos/{{idInexistente}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "servicos",
+                    "{{idInexistente}}"
+                  ]
+                },
+                "description": "Atualização em ID inexistente.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"nome\": \"X\",\n  \"descricao\": \"Y\",\n  \"duracaoMinutos\": 30,\n  \"preco\": 10\n}"
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"404 Not Found\", function(){ pm.response.to.have.status(404); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Criar serviço com Content-Type inválido (415)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "text/plain"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/servicos",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "servicos"
+                  ]
+                },
+                "description": "Content-Type incorreto.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "nao é json"
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"415 Unsupported Media Type\", function(){ pm.response.to.have.status(415); });"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Profissionais",
+      "description": "CRUD de profissionais + desativar/reativar + erros.",
+      "item": [
+        {
+          "name": "Listar profissionais (paginado)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/profissionais?page=0&size=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "profissionais"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": "Lista profissionais."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", function(){ pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Buscar profissional por ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/profissionais/{{profissionalId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "profissionais",
+                "{{profissionalId}}"
+              ]
+            },
+            "description": "Busca profissional (inclui serviços vinculados)."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", function(){ pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Atualizar profissional (troca vínculos para serviço 1 e 2)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/profissionais/{{profissionalId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "profissionais",
+                "{{profissionalId}}"
+              ]
+            },
+            "description": "Atualiza dados e substitui lista de serviços vinculados.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Carlos Silva\",\n  \"descricao\": \"Barbeiro especializado em cortes modernos e barba\",\n  \"email\": \"carlos.silva@example.com\",\n  \"telefone\": \"11998765432\",\n  \"dataNascimento\": \"15/03/1990\",\n  \"sexo\": \"MASCULINO\",\n  \"servicosIds\": [\n    \"{{servicoId}}\",\n    \"{{servicoId2}}\"\n  ]\n}"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", function(){ pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Criar profissional 2 (para teste de desativar/reativar)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/profissionais",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "profissionais"
+              ]
+            },
+            "description": "Profissional auxiliar para ciclo desativar/reativar/excluir.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Ana Souza\",\n  \"descricao\": \"Cabeleireira\",\n  \"email\": \"ana.souza@example.com\",\n  \"telefone\": \"11933334444\",\n  \"dataNascimento\": \"01/01/1988\",\n  \"sexo\": \"FEMININO\",\n  \"servicosIds\": [\n    \"{{servicoId2}}\"\n  ]\n}"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', function(){ pm.response.to.have.status(201); });",
+                  "var json=pm.response.json(); if(json.id) pm.collectionVariables.set('profissionalId2', json.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Desativar profissional 2",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/profissionais/{{profissionalId2}}/desativar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "profissionais",
+                "{{profissionalId2}}",
+                "desativar"
+              ]
+            },
+            "description": "Soft delete (status INATIVO)."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"204 No Content\", function(){ pm.response.to.have.status(204); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reativar profissional 2",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/profissionais/{{profissionalId2}}/reativar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "profissionais",
+                "{{profissionalId2}}",
+                "reativar"
+              ]
+            },
+            "description": "Reativa profissional (status ATIVO)."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"204 No Content\", function(){ pm.response.to.have.status(204); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Profissionais - validações/erros",
+          "description": "",
+          "item": [
+            {
+              "name": "Criar profissional inválido (400 validação)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/profissionais",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "profissionais"
+                  ]
+                },
+                "description": "Dados inválidos.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"nome\": \"\",\n  \"descricao\": \"x\",\n  \"email\": \"invalido\",\n  \"telefone\": \"123\",\n  \"dataNascimento\": \"10/05/1990\",\n  \"sexo\": \"MASCULINO\",\n  \"servicosIds\": []\n}"
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"400 Bad Request\", function(){ pm.response.to.have.status(400); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Criar profissional e-mail duplicado (409)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/profissionais",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "profissionais"
+                  ]
+                },
+                "description": "Conflito por e-mail.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"nome\": \"Outro\",\n  \"descricao\": \"x\",\n  \"email\": \"carlos.silva@example.com\",\n  \"telefone\": \"11900000000\",\n  \"dataNascimento\": \"10/05/1990\",\n  \"sexo\": \"MASCULINO\",\n  \"servicosIds\": []\n}"
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"409 Conflict\", function(){ pm.response.to.have.status(409); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Buscar profissional inexistente (404)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/profissionais/{{idInexistente}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "profissionais",
+                    "{{idInexistente}}"
+                  ]
+                },
+                "description": "ID inexistente."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"404 Not Found\", function(){ pm.response.to.have.status(404); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Buscar profissional UUID inválido (400)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/profissionais/abc",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "profissionais",
+                    "abc"
+                  ]
+                },
+                "description": "UUID malformado."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"400 Bad Request\", function(){ pm.response.to.have.status(400); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Atualizar profissional inexistente (404)",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/profissionais/{{idInexistente}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "profissionais",
+                    "{{idInexistente}}"
+                  ]
+                },
+                "description": "ID inexistente.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"nome\": \"X\",\n  \"descricao\": \"Y\",\n  \"email\": \"x@x.com\",\n  \"telefone\": \"11999999999\",\n  \"dataNascimento\": \"10/05/1990\",\n  \"sexo\": \"MASCULINO\",\n  \"servicosIds\": []\n}"
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"404 Not Found\", function(){ pm.response.to.have.status(404); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Desativar profissional inexistente (404)",
+              "request": {
+                "method": "PUT",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/profissionais/{{idInexistente}}/desativar",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "profissionais",
+                    "{{idInexistente}}",
+                    "desativar"
+                  ]
+                },
+                "description": "ID inexistente."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"404 Not Found\", function(){ pm.response.to.have.status(404); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Reativar profissional inexistente (404)",
+              "request": {
+                "method": "PUT",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/profissionais/{{idInexistente}}/reativar",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "profissionais",
+                    "{{idInexistente}}",
+                    "reativar"
+                  ]
+                },
+                "description": "ID inexistente."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"404 Not Found\", function(){ pm.response.to.have.status(404); });"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Clientes",
+      "description": "CRUD de clientes + desativar + erros.",
+      "item": [
+        {
+          "name": "Listar clientes (paginado)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/clientes?page=0&size=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "clientes"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": "Lista clientes."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", function(){ pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Buscar cliente por ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/clientes/{{clienteId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "clientes",
+                "{{clienteId}}"
+              ]
+            },
+            "description": "Busca cliente por ID."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", function(){ pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Atualizar cliente",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/clientes/{{clienteId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "clientes",
+                "{{clienteId}}"
+              ]
+            },
+            "description": "Atualiza dados do cliente.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Maria Oliveira Santos\",\n  \"email\": \"maria.oliveira@email.com\",\n  \"telefone\": \"11987654321\",\n  \"dataNascimento\": \"20/07/1995\",\n  \"sexo\": \"FEMININO\"\n}"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', function(){ pm.response.to.have.status(200); });",
+                  "pm.test('Nome atualizado', function(){ pm.expect(pm.response.json().nome).to.eql('Maria Oliveira Santos'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Desativar cliente 2",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/clientes/{{clienteId2}}/desativar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "clientes",
+                "{{clienteId2}}",
+                "desativar"
+              ]
+            },
+            "description": "Soft delete (status INATIVO)."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"204 No Content\", function(){ pm.response.to.have.status(204); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Clientes - validações/erros",
+          "description": "",
+          "item": [
+            {
+              "name": "Criar cliente inválido (400 validação)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/clientes",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "clientes"
+                  ]
+                },
+                "description": "Dados inválidos (nome/email/telefone).",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"nome\": \"\",\n  \"email\": \"invalido\",\n  \"telefone\": \"123\",\n  \"dataNascimento\": \"10/05/1990\",\n  \"sexo\": \"FEMININO\"\n}"
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"400 Bad Request\", function(){ pm.response.to.have.status(400); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Criar cliente e-mail duplicado (409)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/clientes",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "clientes"
+                  ]
+                },
+                "description": "Conflito por e-mail.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"nome\": \"Maria Duplicada\",\n  \"email\": \"maria.oliveira@email.com\",\n  \"telefone\": \"11900001111\",\n  \"dataNascimento\": \"20/07/1995\",\n  \"sexo\": \"FEMININO\"\n}"
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"409 Conflict\", function(){ pm.response.to.have.status(409); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Criar cliente telefone duplicado (409)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/clientes",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "clientes"
+                  ]
+                },
+                "description": "Conflito por telefone.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"nome\": \"Maria Duplicada\",\n  \"email\": \"outra.maria@email.com\",\n  \"telefone\": \"11987654321\",\n  \"dataNascimento\": \"20/07/1995\",\n  \"sexo\": \"FEMININO\"\n}"
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"409 Conflict\", function(){ pm.response.to.have.status(409); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Buscar cliente inexistente (404)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/clientes/{{idInexistente}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "clientes",
+                    "{{idInexistente}}"
+                  ]
+                },
+                "description": "ID inexistente."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"404 Not Found\", function(){ pm.response.to.have.status(404); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Buscar cliente UUID inválido (400)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/clientes/abc",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "clientes",
+                    "abc"
+                  ]
+                },
+                "description": "UUID malformado."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"400 Bad Request\", function(){ pm.response.to.have.status(400); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Atualizar cliente inexistente (404)",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/clientes/{{idInexistente}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "clientes",
+                    "{{idInexistente}}"
+                  ]
+                },
+                "description": "ID inexistente.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"nome\": \"X\",\n  \"email\": \"x@x.com\",\n  \"telefone\": \"11999999999\",\n  \"dataNascimento\": \"10/05/1990\",\n  \"sexo\": \"MASCULINO\"\n}"
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"404 Not Found\", function(){ pm.response.to.have.status(404); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Desativar cliente inexistente (404)",
+              "request": {
+                "method": "PUT",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/clientes/{{idInexistente}}/desativar",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "clientes",
+                    "{{idInexistente}}",
+                    "desativar"
+                  ]
+                },
+                "description": "ID inexistente."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"404 Not Found\", function(){ pm.response.to.have.status(404); });"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Agendamentos",
+      "description": "Consultas, filtros, cancelamento e casos de erro/regras de agendamento.",
+      "item": [
+        {
+          "name": "Listar agendamentos (paginado)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/agendamentos?page=0&size=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "agendamentos"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": "Lista agendamentos."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", function(){ pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listar agendamentos por cliente",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/agendamentos?clienteId=%7B%7BclienteId%7D%7D&page=0&size=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "agendamentos"
+              ],
+              "query": [
+                {
+                  "key": "clienteId",
+                  "value": "{{clienteId}}"
+                },
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": "Filtro por clienteId."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", function(){ pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listar agendamentos por profissional",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/agendamentos?profissionalId=%7B%7BprofissionalId%7D%7D&page=0&size=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "agendamentos"
+              ],
+              "query": [
+                {
+                  "key": "profissionalId",
+                  "value": "{{profissionalId}}"
+                },
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": "Filtro por profissionalId."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", function(){ pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listar agendamentos por status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/agendamentos?status=CONCLUIDO&page=0&size=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "agendamentos"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "CONCLUIDO"
+                },
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": "Filtro por status."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", function(){ pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listar agendamentos por período",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/agendamentos?dataInicio=%7B%7BdataBuscaHorarios%7D%7D&dataFim=%7B%7BdataBuscaHorarios%7D%7D&page=0&size=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "agendamentos"
+              ],
+              "query": [
+                {
+                  "key": "dataInicio",
+                  "value": "{{dataBuscaHorarios}}"
+                },
+                {
+                  "key": "dataFim",
+                  "value": "{{dataBuscaHorarios}}"
+                },
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": "Filtro por período (data início/fim)."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", function(){ pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Buscar agendamento por ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/agendamentos/{{agendamentoId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "agendamentos",
+                "{{agendamentoId}}"
+              ]
+            },
+            "description": "Busca agendamento por ID."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", function(){ pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Buscar horários livres (dia/serviço)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/agendamentos/horarios-livres?profissionalId=%7B%7BprofissionalId%7D%7D&data=%7B%7BdataBuscaHorarios%7D%7D&servicoId=%7B%7BservicoId%7D%7D",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "agendamentos",
+                "horarios-livres"
+              ],
+              "query": [
+                {
+                  "key": "profissionalId",
+                  "value": "{{profissionalId}}"
+                },
+                {
+                  "key": "data",
+                  "value": "{{dataBuscaHorarios}}"
+                },
+                {
+                  "key": "servicoId",
+                  "value": "{{servicoId}}"
+                }
+              ]
+            },
+            "description": "Horários livres (considera agendamentos existentes)."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", function(){ pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Criar agendamento 2 (para cancelamento)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/agendamentos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "agendamentos"
+              ]
+            },
+            "description": "Cria segundo agendamento em outro horário para testar cancelamento.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clienteId\": \"{{clienteId}}\",\n  \"profissionalId\": \"{{profissionalId}}\",\n  \"servicoId\": \"{{servicoId}}\",\n  \"dataHoraInicio\": \"{{dataAgendamento2}}\",\n  \"observacoes\": \"Agendamento para teste de cancelamento\"\n}"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', function(){ pm.response.to.have.status(201); });",
+                  "var json=pm.response.json(); if(json.id) pm.collectionVariables.set('agendamentoId2', json.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cancelar agendamento 2 (DELETE)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/agendamentos/{{agendamentoId2}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "agendamentos",
+                "{{agendamentoId2}}"
+              ]
+            },
+            "description": "Cancela agendamento (status CANCELADO, não remove)."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"204 No Content\", function(){ pm.response.to.have.status(204); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Agendamentos - validações/regras",
+          "description": "",
+          "item": [
+            {
+              "name": "Criar agendamento no passado (400)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/agendamentos",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "agendamentos"
+                  ]
+                },
+                "description": "Deve falhar por data no passado (@Future / regra).",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"clienteId\": \"{{clienteId}}\",\n  \"profissionalId\": \"{{profissionalId}}\",\n  \"servicoId\": \"{{servicoId}}\",\n  \"dataHoraInicio\": \"{{dataAgendamentoPassado}}\",\n  \"observacoes\": \"passado\"\n}"
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"400 Bad Request\", function(){ pm.response.to.have.status(400); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Criar agendamento com corpo inválido (400)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/agendamentos",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "agendamentos"
+                  ]
+                },
+                "description": "Campos obrigatórios ausentes.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"clienteId\": null,\n  \"profissionalId\": null,\n  \"servicoId\": null,\n  \"dataHoraInicio\": null,\n  \"observacoes\": \"inválido\"\n}"
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"400 Bad Request\", function(){ pm.response.to.have.status(400); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Criar agendamento com cliente inexistente (404)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/agendamentos",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "agendamentos"
+                  ]
+                },
+                "description": "Cliente não encontrado.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"clienteId\": \"{{idInexistente}}\",\n  \"profissionalId\": \"{{profissionalId}}\",\n  \"servicoId\": \"{{servicoId}}\",\n  \"dataHoraInicio\": \"{{dataAgendamento2}}\",\n  \"observacoes\": null\n}"
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"404 Not Found\", function(){ pm.response.to.have.status(404); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Criar agendamento conflito de horário (409)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/agendamentos",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "agendamentos"
+                  ]
+                },
+                "description": "Mesmo profissional/horário do agendamento concluído no setup (pode retornar 409 ou 400 dependendo da regra de ocupação; valida conflito/indisponibilidade).",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"clienteId\": \"{{clienteId}}\",\n  \"profissionalId\": \"{{profissionalId}}\",\n  \"servicoId\": \"{{servicoId}}\",\n  \"dataHoraInicio\": \"{{dataAgendamentoConflito}}\",\n  \"observacoes\": \"conflito\"\n}"
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"400/409 conflito ou regra de horário\", function(){ pm.expect(pm.response.code).to.be.oneOf([400,409]); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Atualizar status com transição inválida (400)",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/agendamentos/{{agendamentoId}}/status",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "agendamentos",
+                    "{{agendamentoId}}",
+                    "status"
+                  ]
+                },
+                "description": "Agendamento já está CONCLUIDO; transição inválida.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"AGENDADO\"\n}"
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"400 Bad Request\", function(){ pm.response.to.have.status(400); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Atualizar status de agendamento inexistente (404)",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/agendamentos/{{idInexistente}}/status",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "agendamentos",
+                    "{{idInexistente}}",
+                    "status"
+                  ]
+                },
+                "description": "ID inexistente.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"CONFIRMADO\"\n}"
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"404 Not Found\", function(){ pm.response.to.have.status(404); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Cancelar agendamento inexistente (404)",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/agendamentos/{{idInexistente}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "agendamentos",
+                    "{{idInexistente}}"
+                  ]
+                },
+                "description": "ID inexistente."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"404 Not Found\", function(){ pm.response.to.have.status(404); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Cancelar agendamento já cancelado/concluído (400)",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/agendamentos/{{agendamentoId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "agendamentos",
+                    "{{agendamentoId}}"
+                  ]
+                },
+                "description": "Agendamento do setup foi concluído; cancelar deve falhar."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"400 Bad Request\", function(){ pm.response.to.have.status(400); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Buscar agendamento UUID inválido (400)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/agendamentos/abc",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "agendamentos",
+                    "abc"
+                  ]
+                },
+                "description": "UUID malformado."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"400 Bad Request\", function(){ pm.response.to.have.status(400); });"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Segurança e erros gerais",
+      "description": "Casos de autenticação e erros HTTP gerais.",
+      "item": [
+        {
+          "name": "Listar clientes sem auth (401)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/clientes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "clientes"
+              ]
+            },
+            "description": "Sem Basic Auth deve retornar 401.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"401 Unauthorized\", function(){ pm.response.to.have.status(401); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listar serviços com auth inválida (401)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/servicos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "servicos"
+              ]
+            },
+            "description": "Credenciais inválidas devem retornar 401.",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "admin@salao.com",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "senha-errada",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"401 Unauthorized\", function(){ pm.response.to.have.status(401); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Endpoint inexistente (404)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/nao-existe",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "nao-existe"
+              ]
+            },
+            "description": "Rota inexistente."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"404 Not Found (ou 401 conforme config de segurança)\", function(){ pm.expect(pm.response.code).to.be.oneOf([404,401]); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Método não suportado (405)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/agendamentos/{{agendamentoId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "agendamentos",
+                "{{agendamentoId}}"
+              ]
+            },
+            "description": "POST em /api/agendamentos/{id} não é suportado.",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"405 Method Not Allowed\", function(){ pm.expect(pm.response.code).to.be.oneOf([405,401]); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Cleanup (opcional)",
+      "description": "Limpeza opcional. Pode falhar se houver vínculos/registros dependentes.",
+      "item": [
+        {
+          "name": "Excluir profissional 2",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/profissionais/{{profissionalId2}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "profissionais",
+                "{{profissionalId2}}"
+              ]
+            },
+            "description": "Remove profissional auxiliar (pode falhar se houver vínculos/agendamentos)."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"204 ou erro esperado\", function(){ pm.expect(pm.response.code).to.be.oneOf([204,400,404,409]); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Excluir serviço 2",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/servicos/{{servicoId2}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "servicos",
+                "{{servicoId2}}"
+              ]
+            },
+            "description": "Remove serviço 2 (pode falhar se houver vínculo/agendamento)."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"204 ou erro esperado\", function(){ pm.expect(pm.response.code).to.be.oneOf([204,400,404,409]); });"
+                ]
+              }
+            }
+          ]
         }
       ]
     }
