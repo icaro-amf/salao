@@ -17,6 +17,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -31,12 +32,14 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.hamcrest.Matchers.hasSize;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+@WithMockUser(roles = "ADMIN")
 @WebMvcTest(ClienteController.class)
 @Import(ClienteControllerTest.TestConfig.class)
 class ClienteControllerTest {
@@ -106,7 +109,7 @@ class ClienteControllerTest {
 
             when(service.cadastrar(any(ClienteRequestDTO.class))).thenReturn(response);
 
-            mockMvc.perform(post(BASE_URL)
+            mockMvc.perform(post(BASE_URL).with(csrf())
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(toJson(request)))
                     .andExpect(status().isCreated())
@@ -124,7 +127,7 @@ class ClienteControllerTest {
         void deveRetornar400QuandoJsonInvalido() throws Exception {
             String jsonInvalido = "{ \"nome\": \"Maria\", \"email\": \"invalido\", \"telefone\": \"123\", \"dataNascimento\": \"10/05/1990\", \"sexo\": \"FEMININO\" }";
 
-            mockMvc.perform(post(BASE_URL)
+            mockMvc.perform(post(BASE_URL).with(csrf())
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(jsonInvalido))
                     .andExpect(status().isBadRequest())
@@ -142,7 +145,7 @@ class ClienteControllerTest {
             when(service.cadastrar(any(ClienteRequestDTO.class)))
                     .thenThrow(new ConflitoUnicidadeException("E-mail indisponível para uso"));
 
-            mockMvc.perform(post(BASE_URL)
+            mockMvc.perform(post(BASE_URL).with(csrf())
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(toJson(request)))
                     .andExpect(status().isConflict())
@@ -160,7 +163,7 @@ class ClienteControllerTest {
             when(service.cadastrar(any(ClienteRequestDTO.class)))
                     .thenThrow(new ConflitoUnicidadeException("Telefone indisponível para uso"));
 
-            mockMvc.perform(post(BASE_URL)
+            mockMvc.perform(post(BASE_URL).with(csrf())
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(toJson(request)))
                     .andExpect(status().isConflict())
@@ -284,7 +287,7 @@ class ClienteControllerTest {
 
             when(service.atualizar(eq(UUID_FIXO), any(ClienteRequestDTO.class))).thenReturn(response);
 
-            mockMvc.perform(put(BASE_URL + "/" + UUID_FIXO)
+            mockMvc.perform(put(BASE_URL + "/" + UUID_FIXO).with(csrf())
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(toJson(request)))
                     .andExpect(status().isOk())
@@ -304,7 +307,7 @@ class ClienteControllerTest {
             when(service.atualizar(eq(idInexistente), any(ClienteRequestDTO.class)))
                     .thenThrow(new ResourceNotFoundException("Cliente não encontrado com o ID: " + idInexistente));
 
-            mockMvc.perform(put(BASE_URL + "/" + idInexistente)
+            mockMvc.perform(put(BASE_URL + "/" + idInexistente).with(csrf())
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(toJson(request)))
                     .andExpect(status().isNotFound())
@@ -316,7 +319,7 @@ class ClienteControllerTest {
         void deveRetornar400QuandoJsonInvalidoAoAtualizar() throws Exception {
             String jsonInvalido = "{ \"nome\": \"\", \"email\": \"invalido\", \"telefone\": \"123\", \"dataNascimento\": \"10/05/1990\", \"sexo\": \"FEMININO\" }";
 
-            mockMvc.perform(put(BASE_URL + "/" + UUID_FIXO)
+            mockMvc.perform(put(BASE_URL + "/" + UUID_FIXO).with(csrf())
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(jsonInvalido))
                     .andExpect(status().isBadRequest())
@@ -331,7 +334,7 @@ class ClienteControllerTest {
             when(service.atualizar(eq(UUID_FIXO), any(ClienteRequestDTO.class)))
                     .thenThrow(new ConflitoUnicidadeException("Este e-mail não está disponivel."));
 
-            mockMvc.perform(put(BASE_URL + "/" + UUID_FIXO)
+            mockMvc.perform(put(BASE_URL + "/" + UUID_FIXO).with(csrf())
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(toJson(request)))
                     .andExpect(status().isConflict())
@@ -346,7 +349,7 @@ class ClienteControllerTest {
             when(service.atualizar(eq(UUID_FIXO), any(ClienteRequestDTO.class)))
                     .thenThrow(new ConflitoUnicidadeException("Este telefone não está disponivel."));
 
-            mockMvc.perform(put(BASE_URL + "/" + UUID_FIXO)
+            mockMvc.perform(put(BASE_URL + "/" + UUID_FIXO).with(csrf())
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(toJson(request)))
                     .andExpect(status().isConflict())
@@ -363,7 +366,7 @@ class ClienteControllerTest {
         void deveRetornar204AoDesativar() throws Exception {
             doNothing().when(service).desativar(UUID_FIXO);
 
-            mockMvc.perform(put(BASE_URL + "/" + UUID_FIXO + "/desativar"))
+            mockMvc.perform(put(BASE_URL + "/" + UUID_FIXO + "/desativar").with(csrf()))
                     .andExpect(status().isNoContent());
 
             verify(service, times(1)).desativar(UUID_FIXO);
@@ -376,7 +379,7 @@ class ClienteControllerTest {
             doThrow(new ResourceNotFoundException("Cliente não encontrado com o ID: " + idInexistente))
                     .when(service).desativar(idInexistente);
 
-            mockMvc.perform(put(BASE_URL + "/" + idInexistente + "/desativar"))
+            mockMvc.perform(put(BASE_URL + "/" + idInexistente + "/desativar").with(csrf()))
                     .andExpect(status().isNotFound())
                     .andExpect(jsonPath("$.status").value(404));
         }
@@ -391,7 +394,7 @@ class ClienteControllerTest {
         void deveRetornar204AoExcluir() throws Exception {
             doNothing().when(service).excluir(UUID_FIXO);
 
-            mockMvc.perform(delete(BASE_URL + "/" + UUID_FIXO))
+            mockMvc.perform(delete(BASE_URL + "/" + UUID_FIXO).with(csrf()))
                     .andExpect(status().isNoContent());
 
             verify(service, times(1)).excluir(UUID_FIXO);
@@ -404,7 +407,7 @@ class ClienteControllerTest {
             doThrow(new ResourceNotFoundException("Cliente não encontrado para exclusão com o ID: " + idInexistente))
                     .when(service).excluir(idInexistente);
 
-            mockMvc.perform(delete(BASE_URL + "/" + idInexistente))
+            mockMvc.perform(delete(BASE_URL + "/" + idInexistente).with(csrf()))
                     .andExpect(status().isNotFound())
                     .andExpect(jsonPath("$.status").value(404));
         }
@@ -426,7 +429,7 @@ class ClienteControllerTest {
         @Test
         @DisplayName("Deve retornar 415 Unsupported Media Type quando Content-Type inválido")
         void deveRetornar415QuandoContentTypeInvalido() throws Exception {
-            mockMvc.perform(post(BASE_URL)
+            mockMvc.perform(post(BASE_URL).with(csrf())
                             .contentType(MediaType.TEXT_PLAIN)
                             .content("não é json"))
                     .andExpect(status().isUnsupportedMediaType())
@@ -452,7 +455,7 @@ class ClienteControllerTest {
             );
             when(service.cadastrar(any(ClienteRequestDTO.class))).thenReturn(response);
 
-            mockMvc.perform(post(BASE_URL)
+            mockMvc.perform(post(BASE_URL).with(csrf())
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(jsonComDataBrasileira))
                     .andExpect(status().isCreated())
@@ -463,7 +466,7 @@ class ClienteControllerTest {
         @Test
         @DisplayName("Deve retornar 405 Method Not Allowed para método não suportado")
         void deveRetornar405ParaMetodoNaoSuportado() throws Exception {
-            mockMvc.perform(patch(BASE_URL))
+            mockMvc.perform(patch(BASE_URL).with(csrf()))
                     .andExpect(status().isMethodNotAllowed())
                     .andExpect(jsonPath("$.status").value(405));
         }

@@ -19,6 +19,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -34,12 +35,14 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.hamcrest.Matchers.hasSize;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+@WithMockUser(roles = "ADMIN")
 @WebMvcTest(controllers = AgendamentoController.class)
 @Import({AgendamentoControllerTest.TestConfig.class, br.com.salao.exception.GlobalExceptionHandler.class})
 class AgendamentoControllerTest {
@@ -113,7 +116,7 @@ class AgendamentoControllerTest {
 
             when(service.cadastrar(any(AgendamentoRequestDTO.class))).thenReturn(response);
 
-            mockMvc.perform(post(BASE_URL)
+            mockMvc.perform(post(BASE_URL).with(csrf())
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(toJson(request)))
                     .andExpect(status().isCreated())
@@ -132,7 +135,7 @@ class AgendamentoControllerTest {
         void deveRetornar400QuandoJsonInvalido() throws Exception {
             String jsonInvalido = "{ \"clienteId\": \"uuid-invalido\", \"profissionalId\": \"uuid-invalido\", \"servicoId\": \"uuid-invalido\", \"dataHoraInicio\": \"data-invalida\" }";
 
-            mockMvc.perform(post(BASE_URL)
+            mockMvc.perform(post(BASE_URL).with(csrf())
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(jsonInvalido))
                     .andExpect(status().isBadRequest())
@@ -150,7 +153,7 @@ class AgendamentoControllerTest {
             when(service.cadastrar(any(AgendamentoRequestDTO.class)))
                     .thenThrow(new ResourceNotFoundException("Cliente não encontrado com o ID: " + CLIENTE_ID));
 
-            mockMvc.perform(post(BASE_URL)
+            mockMvc.perform(post(BASE_URL).with(csrf())
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(toJson(request)))
                     .andExpect(status().isNotFound())
@@ -171,7 +174,7 @@ class AgendamentoControllerTest {
             when(service.cadastrar(any(AgendamentoRequestDTO.class)))
                     .thenThrow(new BusinessException("Agendamento deve ser feito com no mínimo 1 hora de antecedência"));
 
-            mockMvc.perform(post(BASE_URL)
+            mockMvc.perform(post(BASE_URL).with(csrf())
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(toJson(request)))
                     .andExpect(status().isBadRequest())
@@ -187,7 +190,7 @@ class AgendamentoControllerTest {
             when(service.cadastrar(any(AgendamentoRequestDTO.class)))
                     .thenThrow(new ConflitoUnicidadeException("Profissional já possui agendamento neste horário"));
 
-            mockMvc.perform(post(BASE_URL)
+            mockMvc.perform(post(BASE_URL).with(csrf())
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(toJson(request)))
                     .andExpect(status().isConflict())
@@ -198,7 +201,7 @@ class AgendamentoControllerTest {
         @Test
         @DisplayName("Deve retornar 415 Unsupported Media Type quando Content-Type inválido")
         void deveRetornar415QuandoContentTypeInvalido() throws Exception {
-            mockMvc.perform(post(BASE_URL)
+            mockMvc.perform(post(BASE_URL).with(csrf())
                             .contentType(MediaType.TEXT_PLAIN)
                             .content("não é json"))
                     .andExpect(status().isUnsupportedMediaType())
@@ -327,7 +330,7 @@ class AgendamentoControllerTest {
 
             when(service.atualizarStatus(eq(UUID_FIXO), any(AgendamentoStatusDTO.class))).thenReturn(response);
 
-            mockMvc.perform(patch(BASE_URL + "/" + UUID_FIXO + "/status")
+            mockMvc.perform(patch(BASE_URL + "/" + UUID_FIXO + "/status").with(csrf())
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(toJson(request)))
                     .andExpect(status().isOk())
@@ -345,7 +348,7 @@ class AgendamentoControllerTest {
             when(service.atualizarStatus(eq(UUID_FIXO), any(AgendamentoStatusDTO.class)))
                     .thenThrow(new BusinessException("Transição inválida: de AGENDADO apenas para CONFIRMADO ou CANCELADO"));
 
-            mockMvc.perform(patch(BASE_URL + "/" + UUID_FIXO + "/status")
+            mockMvc.perform(patch(BASE_URL + "/" + UUID_FIXO + "/status").with(csrf())
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(toJson(request)))
                     .andExpect(status().isBadRequest())
@@ -360,7 +363,7 @@ class AgendamentoControllerTest {
             when(service.atualizarStatus(eq(UUID_FIXO), any(AgendamentoStatusDTO.class)))
                     .thenThrow(new BusinessException("Status já é AGENDADO"));
 
-            mockMvc.perform(patch(BASE_URL + "/" + UUID_FIXO + "/status")
+            mockMvc.perform(patch(BASE_URL + "/" + UUID_FIXO + "/status").with(csrf())
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(toJson(request)))
                     .andExpect(status().isBadRequest())
@@ -376,7 +379,7 @@ class AgendamentoControllerTest {
             when(service.atualizarStatus(eq(idInexistente), any(AgendamentoStatusDTO.class)))
                     .thenThrow(new ResourceNotFoundException("Agendamento não encontrado com o ID: " + idInexistente));
 
-            mockMvc.perform(patch(BASE_URL + "/" + idInexistente + "/status")
+            mockMvc.perform(patch(BASE_URL + "/" + idInexistente + "/status").with(csrf())
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(toJson(request)))
                     .andExpect(status().isNotFound())
@@ -386,7 +389,7 @@ class AgendamentoControllerTest {
         @Test
         @DisplayName("Deve retornar 415 Unsupported Media Type quando Content-Type inválido")
         void deveRetornar415QuandoContentTypeInvalido() throws Exception {
-            mockMvc.perform(patch(BASE_URL + "/" + UUID_FIXO + "/status")
+            mockMvc.perform(patch(BASE_URL + "/" + UUID_FIXO + "/status").with(csrf())
                             .contentType(MediaType.TEXT_PLAIN)
                             .content("não é json"))
                     .andExpect(status().isUnsupportedMediaType())
@@ -403,7 +406,7 @@ class AgendamentoControllerTest {
         void deveRetornar204AoCancelar() throws Exception {
             doNothing().when(service).cancelar(UUID_FIXO);
 
-            mockMvc.perform(delete(BASE_URL + "/" + UUID_FIXO))
+            mockMvc.perform(delete(BASE_URL + "/" + UUID_FIXO).with(csrf()))
                     .andExpect(status().isNoContent());
 
             verify(service, times(1)).cancelar(UUID_FIXO);
@@ -416,7 +419,7 @@ class AgendamentoControllerTest {
             doThrow(new ResourceNotFoundException("Agendamento não encontrado com o ID: " + idInexistente))
                     .when(service).cancelar(idInexistente);
 
-            mockMvc.perform(delete(BASE_URL + "/" + idInexistente))
+            mockMvc.perform(delete(BASE_URL + "/" + idInexistente).with(csrf()))
                     .andExpect(status().isNotFound())
                     .andExpect(jsonPath("$.status").value(404));
         }
@@ -427,7 +430,7 @@ class AgendamentoControllerTest {
             doThrow(new BusinessException("Agendamento já está cancelado"))
                     .when(service).cancelar(UUID_FIXO);
 
-            mockMvc.perform(delete(BASE_URL + "/" + UUID_FIXO))
+            mockMvc.perform(delete(BASE_URL + "/" + UUID_FIXO).with(csrf()))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.status").value(400));
         }
@@ -438,7 +441,7 @@ class AgendamentoControllerTest {
             doThrow(new BusinessException("Não é possível cancelar agendamento CONCLUIDO"))
                     .when(service).cancelar(UUID_FIXO);
 
-            mockMvc.perform(delete(BASE_URL + "/" + UUID_FIXO))
+            mockMvc.perform(delete(BASE_URL + "/" + UUID_FIXO).with(csrf()))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.status").value(400));
         }
@@ -539,7 +542,7 @@ class AgendamentoControllerTest {
         @Test
         @DisplayName("Deve retornar 405 Method Not Allowed para método não suportado")
         void deveRetornar405ParaMetodoNaoSuportado() throws Exception {
-            mockMvc.perform(put(BASE_URL))
+            mockMvc.perform(put(BASE_URL).with(csrf()))
                     .andExpect(status().isMethodNotAllowed())
                     .andExpect(jsonPath("$.status").value(405));
         }
@@ -555,7 +558,7 @@ class AgendamentoControllerTest {
                     null
             );
 
-            mockMvc.perform(post(BASE_URL)
+            mockMvc.perform(post(BASE_URL).with(csrf())
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(toJson(request)))
                     .andExpect(status().isBadRequest())

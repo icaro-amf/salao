@@ -16,6 +16,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -30,12 +31,14 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.hamcrest.Matchers.hasSize;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+@WithMockUser(roles = "ADMIN")
 @WebMvcTest(ServicoController.class)
 @Import(ServicoControllerTest.TestConfig.class)
 class ServicoControllerTest {
@@ -103,7 +106,7 @@ class ServicoControllerTest {
 
             when(service.cadastrar(any(ServicoRequestDTO.class))).thenReturn(response);
 
-            mockMvc.perform(post(BASE_URL)
+            mockMvc.perform(post(BASE_URL).with(csrf())
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(toJson(request)))
                     .andExpect(status().isCreated())
@@ -122,7 +125,7 @@ class ServicoControllerTest {
         void deveRetornar400QuandoJsonInvalido() throws Exception {
             String jsonInvalido = "{ \"nome\": \"\", \"descricao\": \"Corte\", \"duracaoMinutos\": -5, \"preco\": -10 }";
 
-            mockMvc.perform(post(BASE_URL)
+            mockMvc.perform(post(BASE_URL).with(csrf())
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(jsonInvalido))
                     .andExpect(status().isBadRequest())
@@ -139,7 +142,7 @@ class ServicoControllerTest {
             when(service.cadastrar(any(ServicoRequestDTO.class)))
                     .thenThrow(new ConflitoUnicidadeException("Nome de serviço já cadastrado"));
 
-            mockMvc.perform(post(BASE_URL)
+            mockMvc.perform(post(BASE_URL).with(csrf())
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(toJson(request)))
                     .andExpect(status().isConflict())
@@ -150,7 +153,7 @@ class ServicoControllerTest {
         @Test
         @DisplayName("Deve retornar 415 Unsupported Media Type quando Content-Type inválido")
         void deveRetornar415QuandoContentTypeInvalido() throws Exception {
-            mockMvc.perform(post(BASE_URL)
+            mockMvc.perform(post(BASE_URL).with(csrf())
                             .contentType(MediaType.TEXT_PLAIN)
                             .content("não é json"))
                     .andExpect(status().isUnsupportedMediaType())
@@ -283,7 +286,7 @@ class ServicoControllerTest {
 
             when(service.atualizar(eq(UUID_FIXO), any(ServicoRequestDTO.class))).thenReturn(response);
 
-            mockMvc.perform(put(BASE_URL + "/" + UUID_FIXO)
+            mockMvc.perform(put(BASE_URL + "/" + UUID_FIXO).with(csrf())
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(toJson(request)))
                     .andExpect(status().isOk())
@@ -304,7 +307,7 @@ class ServicoControllerTest {
             when(service.atualizar(eq(idInexistente), any(ServicoRequestDTO.class)))
                     .thenThrow(new ResourceNotFoundException("Serviço não encontrado com o ID: " + idInexistente));
 
-            mockMvc.perform(put(BASE_URL + "/" + idInexistente)
+            mockMvc.perform(put(BASE_URL + "/" + idInexistente).with(csrf())
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(toJson(request)))
                     .andExpect(status().isNotFound())
@@ -316,7 +319,7 @@ class ServicoControllerTest {
         void deveRetornar400QuandoJsonInvalidoAoAtualizar() throws Exception {
             String jsonInvalido = "{ \"nome\": \"\", \"descricao\": \"Corte\", \"duracaoMinutos\": -5, \"preco\": -10 }";
 
-            mockMvc.perform(put(BASE_URL + "/" + UUID_FIXO)
+            mockMvc.perform(put(BASE_URL + "/" + UUID_FIXO).with(csrf())
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(jsonInvalido))
                     .andExpect(status().isBadRequest())
@@ -331,7 +334,7 @@ class ServicoControllerTest {
             when(service.atualizar(eq(UUID_FIXO), any(ServicoRequestDTO.class)))
                     .thenThrow(new ConflitoUnicidadeException("Este nome de serviço já está em uso."));
 
-            mockMvc.perform(put(BASE_URL + "/" + UUID_FIXO)
+            mockMvc.perform(put(BASE_URL + "/" + UUID_FIXO).with(csrf())
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(toJson(request)))
                     .andExpect(status().isConflict())
@@ -348,7 +351,7 @@ class ServicoControllerTest {
         void deveRetornar204AoExcluir() throws Exception {
             doNothing().when(service).excluir(UUID_FIXO);
 
-            mockMvc.perform(delete(BASE_URL + "/" + UUID_FIXO))
+            mockMvc.perform(delete(BASE_URL + "/" + UUID_FIXO).with(csrf()))
                     .andExpect(status().isNoContent());
 
             verify(service, times(1)).excluir(UUID_FIXO);
@@ -361,7 +364,7 @@ class ServicoControllerTest {
             doThrow(new ResourceNotFoundException("Serviço não encontrado para exclusão com o ID: " + idInexistente))
                     .when(service).excluir(idInexistente);
 
-            mockMvc.perform(delete(BASE_URL + "/" + idInexistente))
+            mockMvc.perform(delete(BASE_URL + "/" + idInexistente).with(csrf()))
                     .andExpect(status().isNotFound())
                     .andExpect(jsonPath("$.status").value(404));
         }
@@ -369,7 +372,7 @@ class ServicoControllerTest {
         @Test
         @DisplayName("Deve retornar 400 Bad Request quando UUID malformado no path")
         void deveRetornar400QuandoUuidMalformadoAoExcluir() throws Exception {
-            mockMvc.perform(delete(BASE_URL + "/uuid-invalido"))
+            mockMvc.perform(delete(BASE_URL + "/uuid-invalido").with(csrf()))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.status").value(400))
                     .andExpect(jsonPath("$.erro").exists());
@@ -383,7 +386,7 @@ class ServicoControllerTest {
         @Test
         @DisplayName("Deve retornar 415 Unsupported Media Type quando Content-Type inválido")
         void deveRetornar415QuandoContentTypeInvalido() throws Exception {
-            mockMvc.perform(post(BASE_URL)
+            mockMvc.perform(post(BASE_URL).with(csrf())
                             .contentType(MediaType.TEXT_PLAIN)
                             .content("não é json"))
                     .andExpect(status().isUnsupportedMediaType())
@@ -409,7 +412,7 @@ class ServicoControllerTest {
             );
             when(service.cadastrar(any(ServicoRequestDTO.class))).thenReturn(response);
 
-            mockMvc.perform(post(BASE_URL)
+            mockMvc.perform(post(BASE_URL).with(csrf())
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(jsonComPrecoDecimal))
                     .andExpect(status().isCreated())
@@ -420,7 +423,7 @@ class ServicoControllerTest {
         @Test
         @DisplayName("Deve retornar 405 Method Not Allowed para método não suportado")
         void deveRetornar405ParaMetodoNaoSuportado() throws Exception {
-            mockMvc.perform(patch(BASE_URL))
+            mockMvc.perform(patch(BASE_URL).with(csrf()))
                     .andExpect(status().isMethodNotAllowed())
                     .andExpect(jsonPath("$.status").value(405));
         }
